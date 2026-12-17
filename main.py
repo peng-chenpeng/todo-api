@@ -51,14 +51,14 @@ def pagination(page: int = Query(1,ge=1,description="页码,从1开始"),size: i
     return {"page":page,"size":size}
 @app.get("/",summary="服务健康检查")
 async def root():
-    return success({"service":"特办事项API","docs":"/docs","count":len(fake_db)})
+    return success({"service":"待办事项API","docs":"/docs","count":len(fake_db)})
 @app.post("/todos",status_code=status.HTTP_201_CREATED,summary="新建任务")
 async def create_todo(payload: TodoCreate):
     todo_id = uuid.uuid4().hex[:8]
     todo = {"id":todo_id,**payload.model_dump()}
     fake_db[todo_id] = todo
     return success(todo,"创建成功")
-@app.get("/todos",summary="任务分表(分页+筛选)")
+@app.get("/todos",summary="任务分表(分页+筛选+排列)")
 async def list_todos(
     done: Optional[bool] = Query(None,description="按完成状态筛选"),
     keyword: Optional[str] = Query(None,description="标题关键词"),
@@ -82,11 +82,9 @@ async def list_todos(
         "pages":(total + pager["size"] - 1) // pager["size"],
 
     })
-@app.get("/todos/{todo_id}",summary="查询单个任务")
-async def update_todo(todo_id: str,payload: TodoCreate):
-    if todo_id not in fake_db:
-        raise HTTPException(status_code=404,detail=f"任务{todo_id}不存在")
-    fake_db[todo_id] = {"id":todo_id,**payload.moodel.dump()}
+@app.put("/todos/{todo_id}",summary="全量更新单个任务")
+async def update_todo(todo_id: str,payload: TodoCreate,existing_todo: dict =  Depends(get_todo_or_404)):
+    fake_db[todo_id] = {"id":todo_id,**payload.model_dump()}
     return success(fake_db[todo_id],"更新成功")
 @app.patch("/todos/{todo_id}",summary="部分更新任务")
 async def  patch_todo(todo: dict = Depends(get_todo_or_404),payload: TodoCreate = None):
